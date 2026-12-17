@@ -149,7 +149,7 @@ export const DashboardPage: React.FC = () => {
             periodLabel: string;
         }[] = [];
 
-        const monthNames = ['Jan', 'Feb', 'mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
         if (chartRange === 'MONTHLY') {
           for (let m = 0; m < 12 ; m++) {
@@ -230,7 +230,7 @@ export const DashboardPage: React.FC = () => {
 
         const avgUnit = chartRange === 'MONTHLY' ? 'bulan' : 'hari';
 
-        let periodLabel = `januari - Desember ${selectedYear}`;
+        let periodLabel = `Januari - Desember ${selectedYear}`;
         if (chartRange !== 'MONTHLY') {
           const startDate = new Date(today);
           startDate.setDate(today.getDate() - (days.length - 1));
@@ -330,27 +330,34 @@ export const DashboardPage: React.FC = () => {
         const rows = orders.map((o) => [
             o.orderNumber,
             o.createdAt ? new Date(o.createdAt).toLocaleString('id-ID') : '-',
-            `"${o.customerName || 'Pelanggan Umum'}"`,
-            `"${o.cashier?.name || user?.name || 'Kasir'}"`,
+            o.customerName || 'Pelanggan Umum',
+            o.cashier?.name || user?.name || 'Kasir',
             o.paymentMethod === 'CASH' ? 'Tunai' : 'QRIS',
             o.paymentStatus,
             Number(o.totalAmount || 0),
         ]);
 
         const csvContent =
-            'data:text/csv;chartset=utf-8,' +
-            [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+            '\uFEFF' +
+            [headers, ...rows]
+                .map((row) =>
+                    row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')
+                )
+                .join('\n');
 
-        const encodedUri = encodeURI(csvContent);
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
-        link.setAttribute('href', encodedUri);
-        link.setAttribute(
-            'download',
-            `Laporan-Transaksi-DCafein-${new Date().toISOString().slice(0, 10)}.csv`
-        );
+        const now = new Date();
+        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        link.href = url;
+        link.download = `Laporan-Transaksi-DCafein-${todayStr}.csv`;
         document.body.appendChild(link);
         link.click();
-        document.body.removeChild(link);
+        setTimeout(() => {
+            link.remove();
+            URL.revokeObjectURL(url);
+        }, 150);
     };
 
     return (
@@ -750,7 +757,7 @@ export const DashboardPage: React.FC = () => {
                           tabIndex={0}
                           aria-label={`Tampilkan transaksi ${day.periodLabel}`}
                           aria-pressed={isSelected}
-                          className="cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-[#f97316]"
+                          className="cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-primary-container"
                           onMouseEnter={() => setHoveredBarIndex(idx)}
                           onMouseLeave={() => setHoveredBarIndex(null)}
                           onClick={() =>
@@ -1115,6 +1122,8 @@ export const DashboardPage: React.FC = () => {
                                 <span className="text-[11px] text-on-surface-variant">
                                   {ord.paymentStatus === 'PAID'
                                     ? 'Lunas (PAID)'
+                                    : ord.paymentStatus === 'FAILED'
+                                    ? 'Gagal (FAILED)'
                                     : 'Menunggu (PENDING)'}
                                 </span>
                               </div>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import axios from 'axios';
 import { BACKEND_URL } from '../api/axios';
 import {
     Coffee,
@@ -81,7 +82,7 @@ export const ProductsPages: React.FC = () => {
         try {
             setLoading(true);
             const [prodRes, catRes] = await Promise.all([
-                api.get('/products'),
+                api.get('/products?includeUnavailable=true'),
                 api.get('/products/categories').catch(() => api.get('/categories')),
             ]);
 
@@ -170,6 +171,7 @@ export const ProductsPages: React.FC = () => {
         setFormAvailable(true);
         setSelectedFile(null);
         setPreviewUrl(null);
+        if (fileInputRef.current) fileInputRef.current.value = '';
         setIsModalOpen(true);
     };
 
@@ -180,7 +182,8 @@ export const ProductsPages: React.FC = () => {
         setFormPrice(String(product.price));
         setFormStock(product.stock);
         setFormAvailable(product.isAvailable !== false);
-        setPreviewUrl(null);
+        setSelectedFile(null);
+        if (fileInputRef.current) fileInputRef.current.value = '';
         const existingImg = getImageUrl(
             product.imageUrl || (product as Product & { image?: string | null}).image
         );
@@ -191,6 +194,11 @@ export const ProductsPages: React.FC = () => {
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
+        if (file.size > 5 * 1024 * 1024) {
+            showToast('Ukuran gambar maksimal 5MB!', 'error');
+            e.target.value = '';
+            return;
+        }
         setSelectedFile(file);
         setPreviewUrl(URL.createObjectURL(file));
     };
@@ -198,13 +206,17 @@ export const ProductsPages: React.FC = () => {
     const handleSubmitProduct = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!formName.trim() || !formCategoryId) {
-            showToast('Nama produk dan kategori wajib diisi!');
+            showToast('Nama produk dan kategori wajib diisi!', 'error');
+            return;
+        }
+        if (formName.trim().length < 2) {
+            showToast('Nama produk minimal 2 karakter!', 'error');
             return;
         }
 
         const cleanPrice = Number(String(formPrice).replace(/[^0-9]/g, ''));
-        if (isNaN(cleanPrice) || cleanPrice <= 0) {
-            showToast('Masukkan harga jual yang valid!');
+        if (isNaN(cleanPrice) || cleanPrice < 1000) {
+            showToast('Harga jual minimal Rp 1.000!', 'error');
             return;
         }
 
@@ -237,9 +249,12 @@ export const ProductsPages: React.FC = () => {
               'success'
             );
             await fetchProductsAndCategories();
-        } catch (err) {
+        } catch (err: unknown) {
             console.error('Gagal menyimpan produk:', err);
-            showToast('Terjadi kesalahansaat menyimpan produk.');
+            const msg = axios.isAxiosError<{ message?: string }>(err)
+                ? err.response?.data?.message || 'Terjadi kesalahan saat menyimpan produk.'
+                : 'Terjadi kesalahan saat menyimpan produk.';
+            showToast(msg, 'error');
         } finally {
             setSubmitting(false);
         }
@@ -688,104 +703,6 @@ export const ProductsPages: React.FC = () => {
                         );
                       })
                     )}
-                    {/* Modal Konfirmasi Hapus Produk */}
-                    {deletingProduct && (
-                      <div
-                        onClick={() => !isDeleting && setDeletingProduct(null)}
-                        className="fixed inset-0 z-50 flex items-center justify-center bg-[#283044]/40 backdrop-blur-xs p-4 animate-fade-in"
-                      >
-                        <div
-                          onClick={(e) => e.stopPropagation()}
-                          className="bg-white w-full max-w-105 rounded-2xl shadow-xl border border-slate-100 overflow-hidden"
-                        >
-                          <div className="p-6 text-center">
-                            {/* Ikon Peringatan */}
-                            <div className="w-12 h-12 rounded-full bg-[#ffdad6] text-[#ba1a1a] flex items-center justify-center mx-auto mb-4">
-                              <AlertTriangle className="w-6 h-6" />
-                            </div>
-                    
-                            <h3 className="text-lg font-bold text-on-surface">
-                              Hapus Menu Ini?
-                            </h3>
-                            <p className="text-xs text-on-surface-variant mt-1.5 leading-relaxed">
-                              Menu yang dihapus akan langsung hilang dari katalog kasir POS. Riwayat transaksi sebelumnya tetap tersimpan aman.
-                            </p>
-                    
-                            {/* Preview Mini Produk yang Akan Dihapus */}
-                            <div className="mt-4 p-3 rounded-xl bg-background border border-slate-100 flex items-center gap-3 text-left">
-                              <div className="w-11 h-11 rounded-lg overflow-hidden bg-surface-container flex items-center justify-center shrink-0">
-                                {getImageUrl(deletingProduct.imageUrl) ? (
-                                  <img
-                                    src={getImageUrl(deletingProduct.imageUrl) || ''}
-                                    alt={deletingProduct.name}
-                                    className="w-full h-full object-cover"
-                                  />
-                                ) : (
-                                  <Coffee className="w-5 h-5 text-[#9d4300]/50" />
-                                )}
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <p className="text-sm font-semibold text-on-surface truncate">
-                                  {deletingProduct.name}
-                                </p>
-                                <p className="text-xs text-on-surface-variant">
-                                  {formatRupiah(deletingProduct.price)} • Stok {deletingProduct.stock} pcs
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                              
-                          {/* Tombol Aksi */}
-                          <div className="px-6 py-4 bg-background border-t border-slate-100 flex items-center justify-end gap-2.5">
-                            <button
-                              type="button"
-                              disabled={isDeleting}
-                              onClick={() => setDeletingProduct(null)}
-                              className="flex-1 px-4 py-2.5 bg-white border border-slate-200 text-on-surface rounded-xl text-sm font-semibold hover:bg-slate-50 transition-colors disabled:opacity-50 cursor-pointer"
-                            >
-                              Batal
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isDeleting}
-                              onClick={handleConfirmDelete}
-                              className="flex-1 flex items-center justify-center gap-1.5 px-4 py-2.5 bg-[#ba1a1a] text-white rounded-xl text-sm font-semibold shadow-xs hover:bg-[#93000a] active:scale-[0.98] transition-all disabled:opacity-50 cursor-pointer"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                              <span>{isDeleting ? 'Menghapus...' : 'Ya, Hapus'}</span>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                    {/* Toast Notifikasi Melayang */}
-                    {toast && (
-                      <div className="fixed top-20 right-6 z-60 flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border bg-white max-w-sm transition-all">
-                        <div
-                          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                            toast.type === 'success'
-                              ? 'bg-secondary-fixed/40 text-[#006c49]'
-                              : 'bg-[#ffdad6] text-[#ba1a1a]'
-                          }`}
-                        >
-                          {toast.type === 'success' ? (
-                            <CheckCircle2 className="w-4 h-4" />
-                          ) : (
-                            <AlertTriangle className="w-4 h-4" />
-                          )}
-                        </div>
-                        <p className="text-sm font-medium text-on-surface leading-snug">
-                          {toast.message}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => setToast(null)}
-                          className="p-1 rounded-md text-on-surface-variant hover:bg-slate-100 hover:text-on-surface transition-colors cursor-pointer"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      </div>
-                    )}
                     </tbody>
                   </table>
                 </div>
@@ -968,7 +885,7 @@ export const ProductsPages: React.FC = () => {
                     </span>
                     <input
                       type="number"
-                      min={0}
+                      min={1000}
                       required
                       value={formPrice}
                       onChange={(e) => setFormPrice(e.target.value)}
@@ -994,9 +911,10 @@ export const ProductsPages: React.FC = () => {
                       type="number"
                       min={0}
                       value={formStock}
-                      onChange={(e) =>
-                        setFormStock(Math.max(0, parseInt(e.target.value || '0', 10)))
-                      }
+                      onChange={(e) => {
+                        const parsed = parseInt(e.target.value || '0', 10);
+                        setFormStock(Number.isNaN(parsed) ? 0 : Math.max(0, parsed));
+                      }}
                       className="w-full py-2.5 bg-background text-center text-sm text-on-surface font-mono focus:outline-none focus:bg-white"
                     />
                     <button
@@ -1051,6 +969,105 @@ export const ProductsPages: React.FC = () => {
               </div>
             </form>
           </div>
+        </div>
+      )}
+      {/* Modal Konfirmasi Hapus Produk */}
+      {deletingProduct && (
+        <div
+          onClick={() => !isDeleting && setDeletingProduct(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#283044]/40 backdrop-blur-xs p-4 animate-fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white w-full max-w-105 rounded-2xl shadow-xl border border-slate-100 overflow-hidden"
+          >
+            <div className="p-6 text-center">
+              {/* Ikon Peringatan */}
+              <div className="w-12 h-12 rounded-full bg-[#ffdad6] text-[#ba1a1a] flex items-center justify-center mx-auto mb-4">
+                <AlertTriangle className="w-6 h-6" />
+              </div>
+
+              <h3 className="text-lg font-bold text-on-surface">
+                Hapus Menu Ini?
+              </h3>
+              <p className="text-xs text-on-surface-variant mt-1.5 leading-relaxed">
+                Menu yang dihapus akan langsung hilang dari katalog kasir POS. Riwayat transaksi sebelumnya tetap tersimpan aman.
+              </p>
+
+              {/* Preview Mini Produk yang Akan Dihapus */}
+              <div className="mt-4 p-3 rounded-xl bg-background border border-slate-100 flex items-center gap-3 text-left">
+                <div className="w-11 h-11 rounded-lg overflow-hidden bg-surface-container flex items-center justify-center shrink-0">
+                  {getImageUrl(deletingProduct.imageUrl) ? (
+                    <img
+                      src={getImageUrl(deletingProduct.imageUrl) || ''}
+                      alt={deletingProduct.name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <Coffee className="w-5 h-5 text-[#9d4300]/50" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-on-surface truncate">
+                    {deletingProduct.name}
+                  </p>
+                  <p className="text-xs text-on-surface-variant">
+                    {formatRupiah(deletingProduct.price)} • Stok {deletingProduct.stock} pcs
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Tombol Aksi */}
+            <div className="px-6 py-4 bg-background border-t border-slate-100 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setDeletingProduct(null)}
+                className="flex-1 px-4 py-2.5 bg-white border border-slate-200 text-on-surface rounded-xl text-sm font-semibold hover:bg-slate-50 transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmDelete}
+                className="flex-1 flex items-center justify-center gap-1.5 px-4 py-2.5 bg-[#ba1a1a] text-white rounded-xl text-sm font-semibold shadow-xs hover:bg-[#93000a] active:scale-[0.98] transition-all disabled:opacity-50 cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>{isDeleting ? 'Menghapus...' : 'Ya, Hapus'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Toast Notifikasi Melayang */}
+      {toast && (
+        <div className="fixed top-20 right-6 z-60 flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border bg-white max-w-sm transition-all">
+          <div
+            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+              toast.type === 'success'
+                ? 'bg-secondary-fixed/40 text-[#006c49]'
+                : 'bg-[#ffdad6] text-[#ba1a1a]'
+            }`}
+          >
+            {toast.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4" />
+            ) : (
+              <AlertTriangle className="w-4 h-4" />
+            )}
+          </div>
+          <p className="text-sm font-medium text-on-surface leading-snug">
+            {toast.message}
+          </p>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            className="p-1 rounded-md text-on-surface-variant hover:bg-slate-100 hover:text-on-surface transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
     </div>

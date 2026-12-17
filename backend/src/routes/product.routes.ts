@@ -9,7 +9,7 @@ import {
 import { authenticate, authorize } from '../middlewares/auth.middleware';
 import { uploadImage } from '../middlewares/upload.middleware';
 import { validate } from '../middlewares/validate.middleware';
-import { productSchema } from '../schemas/product.schema';
+import { productSchema, updateProductSchema } from '../schemas/product.schema';
 
 const router = Router();
 
@@ -30,6 +30,7 @@ router.put(
     authenticate,
     authorize(['ADMIN']),
     uploadImage.single('image'),
+    validate(updateProductSchema),
     updateProduct
 );
 

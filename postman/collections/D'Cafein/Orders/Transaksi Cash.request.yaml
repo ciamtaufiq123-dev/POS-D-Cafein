@@ -1,0 +1,27 @@
+$kind: http-request
+url: http://localhost:5000/api/orders
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"customerName\": \"daffa\",\r
+
+    \    \"paymentMethod\": \"CASH\",\r
+
+    \    \"amountPaid\": 50000,\r
+
+    \    \"items\": [\r
+
+    \        {\r
+
+    \            \"productId\": \"fafd0222-2e98-494d-ba30-f6a8765b676e\",\r
+
+    \            \"quantity\": 2\r
+
+    \        }\r
+
+    \    ]\r
+
+    }"
+order: 1000

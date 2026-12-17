@@ -1,0 +1,27 @@
+$kind: http-request
+url: http://localhost:5000/api/products/d2f55c3b-795e-4f5a-9f1e-2bc1e211f5f0
+method: PUT
+body:
+  type: formdata
+  content:
+    - type: text
+      key: name
+      value: Americano
+    - type: text
+      key: price
+      value: "15000"
+    - type: text
+      key: stock
+      value: "20"
+    - type: text
+      key: categoryId
+      value: 9eff63f6-f163-4931-bfd8-6fcf99416f43
+    - type: file
+      key: image
+      src:
+        - /C:/Users/user/Downloads/pexels-roopsarkar-32550065.jpg
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_15d2}}"
+order: 4000

@@ -1,0 +1,27 @@
+$kind: http-request
+url: http://localhost:5000/api/products/0a9e3e2c-338b-42c9-bb46-d36512ae3771
+method: PUT
+body:
+  type: formdata
+  content:
+    - type: text
+      key: name
+      value: Matcha Latte Ice
+    - type: text
+      key: price
+      value: "22000"
+    - type: text
+      key: stock
+      value: "30"
+    - type: text
+      key: categoryId
+      value: d5321351-6786-4436-8adf-f579f28287c9
+    - type: file
+      key: image
+      src:
+        - /C:/Users/user/Downloads/pexels-connorscottmcmanus-17366784.jpg
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_15d2}}"
+order: 6000

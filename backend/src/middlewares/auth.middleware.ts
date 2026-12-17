@@ -24,6 +24,7 @@ export const authorize = (allowedRoles: Array<'ADMIN' | 'CASHIER'>) => {
     return (req: Request, res: Response, next: NextFunction): void => {
         if (!req.user || !allowedRoles.includes(req.user.role)) {
             res.status(403).json({ message: 'Forbidden: Role Anda tidak memiliki akses ke fitur ini' });
+            return;
         }
         next();
     };

@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://localhost:5000/api/products/9b5babc3-4362-49a0-b7fc-5166ac100967
+method: DELETE
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_15d2}}"
+order: 5000

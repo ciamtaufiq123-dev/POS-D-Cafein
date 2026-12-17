@@ -1,0 +1,15 @@
+$kind: collection
+description: ""
+variables:
+  - key: token
+    value: ""
+    disabled: false
+    secret: false
+  - key: json_web_token_0vm0
+    secret: true
+  - key: json_web_token_15d2
+    secret: true
+auth:
+  - id: 62ab372a-cc87-46f3-8bc3-3a43062cde3f
+    type: noauth
+    name: No Auth

@@ -1,0 +1,26 @@
+$kind: http-request
+url: http://localhost:5000/api/products/
+method: PUT
+body:
+  type: formdata
+  content:
+    - type: text
+      key: name
+      value: Ice Milk
+    - type: text
+      key: price
+      value: "15000"
+    - type: text
+      key: stock
+      value: "15"
+    - type: text
+      key: categoryId
+      value: 9b92f2a7-5b3c-4e83-a6d9-84f5a5c1c2f9
+    - type: file
+      key: image
+      src: []
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_15d2}}"
+order: 7000

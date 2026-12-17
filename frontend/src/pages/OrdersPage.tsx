@@ -31,7 +31,16 @@ import {
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { downloadReceiptPdf } from '../utils/receiptPdf';
 import type { Order } from '../types/index';
+
+const escapeHtml = (value: string): string =>
+    value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 
 interface NormalizedOrderItem {
     id: string;
@@ -87,14 +96,14 @@ const normalizeOrder = (order: Order): NormalizedOrder => {
 
     const rawItems = (Array.isArray(o.items) 
     ? o.items 
-    : Array.isArray(o.orderITems) 
+    : Array.isArray(o.orderItems) 
         ? o.orderItems 
         : []) as Array<Record<string, unknown>>;
 
     const items: NormalizedOrderItem[] = rawItems.map((item, idx) => {
         const productObj = (item.product ?? null) as Record<string, unknown> | null;
         const quantity = Number(item.quantity ?? item.qty ?? 1);
-        const price = Number(item.price ?? productObj?.price?? 0);
+        const price = Number(item.priceAtTime ?? item.price ?? productObj?.price ?? 0);
         const subtotal = Number(item.subtotal ?? price * quantity);
         return {
             id: String(item.id ?? idx),
@@ -198,8 +207,8 @@ export const OrdersPage: React.FC = () => {
     };
 
     const formatNumber = (num: number) => {
-        return new Intl.NumberFormat('id-ID').format(num | 0);
-    }
+        return new Intl.NumberFormat('id-ID').format(Math.trunc(Number(num) || 0));
+    };
 
     const formatTime = (date: Date) => {
         return (
@@ -384,10 +393,11 @@ export const OrdersPage: React.FC = () => {
                 )
                 .join('\n');
 
-        const blob = new Blob([csvContent], { type: 'text/csv;chartset=utf-8;' });
-        const url = URL .createObjectURL(blob);
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
-        const todayStr = new Date().toISOString().slice(0, 10);
+        const now = new Date();
+        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
         link.href = url;
         link.download = `Laporan_Transaksi_D'Cafein_${todayStr}.csv`;
         document.body.appendChild(link);
@@ -402,8 +412,6 @@ export const OrdersPage: React.FC = () => {
             `Berhasil mengekspor ${filteredOrders.length} transaksi ke CSV.`,
             'success'
         );
-
-        showToast(`Berhasil mengekspor ${filteredOrders.length} transaksi ke CSV.`, 'success');
     };
 
     const handlePrintReceipt = (order: NormalizedOrder) => {
@@ -418,7 +426,7 @@ export const OrdersPage: React.FC = () => {
                 (item) => `
                 <tr>
                 <td style="padding: 4px 0;">
-                    <div style="font-weight:600;">${item.quantity}x ${item.name}</div>
+                    <div style="font-weight:600;">${item.quantity}x ${escapeHtml(item.name)}</div>
                     <div style="font-size:11px;color:#555;">@ ${formatRupiah(item.price)}</div>
                 </td>
                 <td style="text-align:right;vertical-align:top;padding:4px 0;font-weight:600;">
@@ -433,7 +441,7 @@ export const OrdersPage: React.FC = () => {
             <!DOCTYPE html>
             <html>
             <head>
-                <title>Struk ${order.invoice}</title>
+                <title>Struk ${escapeHtml(order.invoice)}</title>
                 <style>
                 body {
                     font-family: 'Courier New', monospace;
@@ -459,10 +467,10 @@ export const OrdersPage: React.FC = () => {
                     <p style="margin:4px 0 0;font-size:11px;">Point of Sale Receipt</p>
                 </div>
                 <div class="divider"></div>
-                <div class="row"><span>Invoice</span><strong>${order.invoice}</strong></div>
+                <div class="row"><span>Invoice</span><strong>${escapeHtml(order.invoice)}</strong></div>
                 <div class="row"><span>Tanggal</span><span>${formatDate(order.createdAt)} ${formatTime(order.createdAt)}</span></div>
-                <div class="row"><span>Kasir</span><span>${order.cashierName}</span></div>
-                <div class="row"><span>Pelanggan</span><span>${order.customerName}</span></div>
+                <div class="row"><span>Kasir</span><span>${escapeHtml(order.cashierName)}</span></div>
+                <div class="row"><span>Pelanggan</span><span>${escapeHtml(order.customerName)}</span></div>
                 <div class="divider"></div>
                 <table>
                     <tbody>${itemsHtml}</tbody>
@@ -474,7 +482,7 @@ export const OrdersPage: React.FC = () => {
                 </div>
                 <div class="row">
                     <span>Metode</span>
-                    <span>${order.paymentLabel} (${order.status})</span>
+                    <span>${escapeHtml(order.paymentLabel)} (${escapeHtml(order.status)})</span>
                 </div>
                 <div class="divider"></div>
                 <div class="center" style="margin-top:12px;font-size:11px;">
@@ -767,7 +775,7 @@ return (
                     className="bg-transparent font-semibold text-on-surface focus:outline-none cursor-pointer"
                   >
                     <option value="all">Semua Metode</option>
-                    <option value="TUNAI">Tunai (Cash)</option>
+                    <option value="CASH">Tunai (Cash)</option>
                     <option value="QRIS">QRIS</option>
                   </select>
                 </div>
@@ -1353,8 +1361,8 @@ return (
               <button
                 type="button"
                 disabled={selectedOrder.status === 'CANCELLED'}
-                onClick={() => handlePrintReceipt(selectedOrder)}
-                title="Simpan / Cetak PDF"
+                onClick={() => downloadReceiptPdf(selectedOrder.raw)}
+                title="Unduh Struk PDF"
                 className="p-2.5 rounded-xl bg-surface-container text-on-surface hover:bg-[#dae2fd] transition-colors disabled:opacity-40 cursor-pointer"
               >
                 <FileText className="w-4 h-4" />

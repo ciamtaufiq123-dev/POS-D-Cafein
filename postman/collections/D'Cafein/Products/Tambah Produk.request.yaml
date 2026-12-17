@@ -1,0 +1,27 @@
+$kind: http-request
+url: http://localhost:5000/api/products
+method: POST
+body:
+  type: formdata
+  content:
+    - type: text
+      key: name
+      value: Ice Milk
+    - type: text
+      key: price
+      value: "7000"
+    - type: text
+      key: stock
+      value: "30"
+    - type: text
+      key: categoryId
+      value: d5321351-6786-4436-8adf-f579f28287c9
+    - type: file
+      key: image
+      src:
+        - /C:/Users/user/Downloads/pexels-mackling-2161618291-38519299.jpg
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_15d2}}"
+order: 3000

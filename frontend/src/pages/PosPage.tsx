@@ -51,6 +51,7 @@ export const PosPage: React.FC = () => {
     const [ loadingHistory, setLoadingHistory ] = useState<boolean>(false);
 
     const [ previewInvCode, setPreviewInvCode ] = useState<string>('');
+    const [ failedImageIds, setFailedImageIds ] = useState<Set<string>>(() => new Set());
 
     const fetchCatalog = async () => {
         try {
@@ -201,6 +202,7 @@ export const PosPage: React.FC = () => {
             localStorage.setItem('pending_midtrans_order_id', JSON.stringify(createdOrder));
             window.snap.pay(snapToken, {
               onSuccess: async () => {
+                localStorage.removeItem('pending_midtrans_order_id');
                 await handleConfirmMidtransPaid(createdOrder.id);
                 },
                 onPending: () => {
@@ -208,6 +210,7 @@ export const PosPage: React.FC = () => {
                     setCompletedOrder(createdOrder);
                 },
                 onClose: () => {
+                    localStorage.removeItem('pending_midtrans_order_id');
                     setCompletedOrder(createdOrder);
                 },
             });
@@ -237,17 +240,25 @@ export const PosPage: React.FC = () => {
 
 const handleConfirmMidtransPaid = async (orderId: string) => {
     try {
+        setErrorMsg(null);
         const res = await api.patch(`/orders/${orderId}/pay`);
         const updatedOrder: Order = res.data?.data || res.data;
         if (updatedOrder && updatedOrder.items) {
-          setCompletedOrder(updatedOrder)
+          setCompletedOrder(updatedOrder);
         }
         fetchCatalog();
         if (historyOpen) {
             fetchOrderHistory();
         }
-    } catch (err) {
-        console.error('Gagal update status pembayaran', err)
+    } catch (err: unknown) {
+        console.error('Gagal update status pembayaran', err);
+        if (axios.isAxiosError<{ message?: string }>(err)) {
+            setErrorMsg(
+                err.response?.data?.message || 'Gagal mengonfirmasi pembayaran QRIS.'
+            );
+        } else {
+            setErrorMsg('Gagal mengonfirmasi pembayaran QRIS.');
+        }
     }
 };
 
@@ -256,23 +267,30 @@ useEffect(() => {
 
   if (savedOrderRaw) {
       localStorage.removeItem('pending_midtrans_order_id');
+      const params = new URLSearchParams(window.location.search);
+      const txStatus = params.get('transaction_status');
+      const isSettledRedirect =
+          txStatus === 'settlement' || txStatus === 'capture';
 
       try {
         const savedOrder: Order = JSON.parse(savedOrderRaw);
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setCompletedOrder({
-          ...savedOrder,
-          paymentStatus: 'PAID',
-          amountPaid: savedOrder.totalAmount,
-          changeAmount: 0,
-        });
-
-        handleConfirmMidtransPaid(savedOrder.id)
+        if (isSettledRedirect) {
+          // eslint-disable-next-line react-hooks/set-state-in-effect
+          setCompletedOrder({
+            ...savedOrder,
+            paymentStatus: 'PAID',
+            amountPaid: savedOrder.totalAmount,
+            changeAmount: 0,
+          });
+          handleConfirmMidtransPaid(savedOrder.id);
+        } else {
+          setCompletedOrder(savedOrder);
+        }
       } catch (err) {
-        console.error('Gagal membaca data struk Midtrans:', err)
+        console.error('Gagal membaca data struk Midtrans:', err);
       }
 
-      window.history.replaceState({}, '', '/pos')
+      window.history.replaceState({}, '', '/pos');
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
 }, []);
@@ -565,14 +583,13 @@ return (
                       }`}
                     >
                       <div className="relative aspect-square w-full bg-surface-container-low overflow-hidden flex items-center justify-center">
-                        {imgUrl ? (
+                        {imgUrl && !failedImageIds.has(product.id) ? (
                           <img
                             src={imgUrl}
                             alt={product.name}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                            onError={(e) => {
-                              (e.currentTarget as HTMLImageElement).style.display =
-                                'none';
+                            onError={() => {
+                              setFailedImageIds((prev) => new Set(prev).add(product.id));
                             }}
                           />
                         ) : (
@@ -815,7 +832,7 @@ return (
                             : 'bg-white text-on-surface-variant hover:bg-surface-container'
                         }`}
                       >
-                        Pas ({subtotal > 0 ? `${subtotal / 1000}k` : '0'})
+                        Pas ({subtotal > 0 ? (subtotal % 1000 === 0 ? `${subtotal / 1000}k` : formatRupiah(subtotal)) : '0'})
                       </button>
                       <button
                         type="button"

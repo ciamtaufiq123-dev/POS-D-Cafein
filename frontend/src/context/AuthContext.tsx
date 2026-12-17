@@ -19,7 +19,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const [ user, setUser ] = useState<User | null>(() => {
         const savedUser = localStorage.getItem('user');
-        return savedUser ? (JSON.parse(savedUser) as User) : null;
+        if (!savedUser) return null;
+        try {
+            return JSON.parse(savedUser) as User;
+        } catch {
+            localStorage.removeItem('user');
+            localStorage.removeItem('token');
+            return null;
+        }
     });
 
     useEffect(() => {
